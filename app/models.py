@@ -1,5 +1,6 @@
 from . import db
 from enum import Enum
+from datetime import datetime
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import relationship
 
@@ -59,5 +60,7 @@ class Animal(db.Model):
     email = db.Column(db.String(100), nullable=False)
     phone = db.Column(db.String(20), nullable=False)
     image_url = db.Column(db.String(200), nullable=False)
+    approved = db.Column(db.Boolean, default=False, nullable=False)
     reported = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now, nullable=False)
 
