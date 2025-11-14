@@ -127,12 +127,6 @@ def delete_animal(animal_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': 'Failed to delete animal', 'details': str(e)}), 500
-    
-    from flask import Blueprint, request, jsonify
-from . import db
-from .models import Animal, Status
-
-main = Blueprint('main', __name__)
 
 @main.route('/animals/<int:animal_id>/status', methods=['PUT'])
 def update_animal_status(animal_id):
@@ -233,3 +227,24 @@ def search_animals():
             }
         } for a in animals
     ])
+
+@main.route('/locations', methods=['GET'])
+def list_locations():
+    query = request.args.get('q', '', type=str)  # the text user typed
+
+    if query:
+        # Filter by locations whose name STARTS with the query (case-insensitive)
+        locations = Location.query.filter(
+            Location.name.ilike(f"{query}%")
+        ).all()
+    else:
+        # If no query, return all locations
+        locations = Location.query.all()
+
+    return jsonify([
+        {
+            'id': l.id,
+            'name': l.name
+        } for l in locations
+    ])
+
