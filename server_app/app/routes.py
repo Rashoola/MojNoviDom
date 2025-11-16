@@ -1,5 +1,8 @@
 from flask import Blueprint, request, jsonify, current_app, url_for
 from itsdangerous import URLSafeSerializer
+from werkzeug.utils import secure_filename
+import os
+import json
 from . import db
 from .models import *
 from .utils import send_approval_email
@@ -41,10 +44,28 @@ def list_animals():
 
 @main.route('/animals', methods=['POST'])
 def create_animal():
-    data = request.json
+    # Flask will receive multipart/form-data
+    data = request.form
+    file = request.files.get('image')
+
+    # --- Validate uploaded file ---
+    if not file:
+        return jsonify({'error': 'Image is required'}), 400
+
+    # Ensure img folder exists
+    img_folder = os.path.join(current_app.root_path, 'img')
+    os.makedirs(img_folder, exist_ok=True)
+
+    # Save file safely
+    filename = secure_filename(file.filename)
+    filepath = os.path.join(img_folder, filename)
+    file.save(filepath)
+
+    # Store relative or absolute path (recommended: relative)
+    image_url = f"/img/{filename}"
 
     # --- Handle nested species ---
-    species_data = data['breed']['species']
+    species_data = json.loads(data['breed'])['species']
     species = Species.query.filter_by(name=species_data['name']).first()
     if not species:
         species = Species(name=species_data['name'])
@@ -52,15 +73,15 @@ def create_animal():
         db.session.commit()
 
     # --- Handle nested breed ---
-    breed_data = data['breed']
+    breed_data = json.loads(data['breed'])
     breed = Breed.query.filter_by(name=breed_data['name'], species_id=species.id).first()
     if not breed:
         breed = Breed(name=breed_data['name'], species_id=species.id)
         db.session.add(breed)
         db.session.commit()
 
-    # --- Handle nested location ---
-    location_data = data['location']
+    # --- Handle location ---
+    location_data = json.loads(data['location'])
     location = Location.query.filter_by(name=location_data['name']).first()
     if not location:
         location = Location(name=location_data['name'])
@@ -71,14 +92,14 @@ def create_animal():
     animal = Animal(
         breed_id=breed.id,
         location_id=location.id,
-        neutered=Neutered(data['neutered']),
-        origin=Origin(data['origin']),
-        status=Status(data['status']),
+        neutered=Neutered(int(data['neutered'])),
+        origin=Origin(int(data['origin'])),
+        status=Status(int(data['status'])),
         description=data['description'],
         email=data['email'],
         phone=data.get('phone'),
-        image_url=data.get('image_url'),
-        approved = False
+        image_url=image_url,  # store the saved path
+        approved=False
     )
 
     db.session.add(animal)
@@ -87,7 +108,6 @@ def create_animal():
     # Generate signed token
     s = URLSafeSerializer(current_app.config['SECRET_KEY'])
     token = s.dumps(animal.id)
-
     approve_link = url_for('main.approve_animal', token=token, _external=True)
 
     # Send email
