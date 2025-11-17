@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, current_app, url_for
+from flask import Blueprint, request, jsonify, current_app, url_for, send_from_directory
 from itsdangerous import URLSafeSerializer
 from werkzeug.utils import secure_filename
 import os
@@ -13,6 +13,11 @@ main = Blueprint('main', __name__, url_prefix='/api')
 def index():
     return "Welcome to UdomiMe!"
 
+@main.route('/images/<filename>')
+def serve_image(filename):
+    image_folder = os.path.join(current_app.root_path, 'img')
+    return send_from_directory(image_folder, filename)
+
 @main.route('/animals', methods=['GET'])
 def list_animals():
     animals = Animal.query.all()
@@ -22,7 +27,7 @@ def list_animals():
             'description': a.description,
             'email': a.email,
             'phone': a.phone,
-            'image_url': a.image_url,
+            'image': url_for('main.serve_image', filename=a.image_url, _external=True),
             'neutered': a.neutered.name,
             'origin': a.origin.name,
             'status': a.status.name,
@@ -62,7 +67,7 @@ def create_animal():
     file.save(filepath)
 
     # Store relative or absolute path (recommended: relative)
-    image_url = f"/img/{filename}"
+    image_url = f"{filename}"
 
     # --- Handle nested species ---
     species_data = json.loads(data['breed'])['species']
